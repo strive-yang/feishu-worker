@@ -19,13 +19,13 @@ from threading import Thread
 from time import monotonic
 
 
-ROOT = Path(__file__).resolve().parents[1]
+INTEGRATION = Path(__file__).resolve().parents[1]
 
 
 def check() -> dict:
     if sys.platform != "win32" or not shutil.which("powershell.exe"):
         raise RuntimeError("Windows PowerShell is required")
-    launcher = ROOT / "scripts/start-feishu-mcp.ps1"
+    launcher = INTEGRATION / "scripts/start-feishu-mcp.ps1"
     text = launcher.read_text(encoding="utf-8-sig")
     section = text.split("$FeishuTools = @(", 1)[1].split(") -join", 1)[0]
     expected = {name.replace(".", "_") for name in re.findall(r'"([a-zA-Z0-9.]+)"', section)}
@@ -37,7 +37,7 @@ def check() -> dict:
             env.pop(key, None)
     process = subprocess.Popen(
         ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(launcher)],
-        cwd=ROOT, env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        cwd=INTEGRATION.parents[1], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         creationflags=subprocess.CREATE_NO_WINDOW)
     messages = Queue()
     protocol_errors = []

@@ -8,14 +8,14 @@ import subprocess
 import unittest
 
 
-ROOT = Path(__file__).resolve().parents[1]
-PACKAGE = ROOT / "node_modules/@larksuiteoapi/lark-mcp"
+INTEGRATION = Path(__file__).resolve().parents[1] / "integrations/windows-codex"
+PACKAGE = INTEGRATION / "node_modules/@larksuiteoapi/lark-mcp"
 
 
 @unittest.skipUnless(shutil.which("node") and PACKAGE.is_dir(), "run npm ci first")
 class LocalToolTests(unittest.TestCase):
     def test_whitelisted_schemas_exist_and_support_user_identity(self):
-        launcher = (ROOT / "scripts/start-feishu-mcp.ps1").read_text(encoding="utf-8-sig")
+        launcher = (INTEGRATION / "scripts/start-feishu-mcp.ps1").read_text(encoding="utf-8-sig")
         tool_section = launcher.split("$FeishuTools = @(", 1)[1].split(") -join", 1)[0]
         expected = re.findall(r'"([a-zA-Z0-9.]+)"', tool_section)
         self.assertEqual(len(expected), len(set(expected)))
@@ -43,7 +43,7 @@ if (unexpected.length) throw new Error('Offline check imported live auth/logging
 console.log(JSON.stringify(selected));
 """
         result = subprocess.run([shutil.which("node"), "-e", code, json.dumps(expected)],
-                                cwd=ROOT, capture_output=True, encoding="utf-8", timeout=20)
+                                cwd=INTEGRATION, capture_output=True, encoding="utf-8", timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), expected)
         self.assertEqual(result.stderr, "")
@@ -75,7 +75,7 @@ assert.equal(Object.keys(require.cache).filter(p =>
   /lark-mcp[\\/]dist[\\/](auth[\\/]|utils[\\/]logger\.js)/.test(p)).length, 0);
 console.log('PASS: short import name, full title preserved, no handler or auth invoked');
 """
-        result = subprocess.run([shutil.which("node"), "-e", code], cwd=ROOT,
+        result = subprocess.run([shutil.which("node"), "-e", code], cwd=INTEGRATION,
                                 capture_output=True, encoding="utf-8", timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PASS:", result.stdout)
@@ -89,7 +89,7 @@ const before = {...constants.ENV_PATHS};
 const cli = require('./scripts/lark-runtime.cjs').prepareRuntime();
 const assert = require('node:assert/strict');
 assert.equal(cli, path.resolve('node_modules/@larksuiteoapi/lark-mcp/dist/cli.js'));
-assert.equal(constants.ENV_PATHS.log, path.resolve('.runtime/lark-logs'));
+assert.equal(constants.ENV_PATHS.log, path.resolve('../../.runtime/lark-logs'));
 for (const key of Object.keys(before).filter(k => k !== 'log')) {
   assert.equal(constants.ENV_PATHS[key], before[key]);
 }
@@ -97,15 +97,15 @@ assert.equal(Object.keys(require.cache).filter(p =>
   /lark-mcp[\\/]dist[\\/](auth[\\/]|utils[\\/]logger\.js|cli\.js)/.test(p)).length, 0);
 console.log('PASS: log path local, OAuth paths unchanged, no auth or logger initialized');
 """
-        result = subprocess.run([shutil.which("node"), "-e", code], cwd=ROOT,
+        result = subprocess.run([shutil.which("node"), "-e", code], cwd=INTEGRATION,
                                 capture_output=True, encoding="utf-8", timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PASS:", result.stdout)
         self.assertEqual(result.stderr, "")
 
     def test_dependency_is_pinned_and_locked(self):
-        package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-        lock = json.loads((ROOT / "package-lock.json").read_text(encoding="utf-8"))
+        package = json.loads((INTEGRATION / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((INTEGRATION / "package-lock.json").read_text(encoding="utf-8"))
         installed = json.loads((PACKAGE / "package.json").read_text(encoding="utf-8"))
         self.assertEqual(package["dependencies"]["@larksuiteoapi/lark-mcp"], "0.5.1")
         self.assertEqual(lock["packages"]["node_modules/@larksuiteoapi/lark-mcp"]["version"], "0.5.1")

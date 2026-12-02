@@ -3,8 +3,9 @@
 // This relies on an internal exported path object; keep the version pin and tests.
 const path = require('node:path');
 
-function prepareRuntime(projectRoot = path.resolve(__dirname, '..')) {
-  const packageRoot = path.join(projectRoot, 'node_modules/@larksuiteoapi/lark-mcp');
+function prepareRuntime() {
+  const integrationRoot = path.resolve(__dirname, '..');
+  const packageRoot = path.join(integrationRoot, 'node_modules/@larksuiteoapi/lark-mcp');
   const version = require(path.join(packageRoot, 'package.json')).version;
   if (version !== '0.5.1') throw new Error('Unsupported lark-mcp version');
   const { ENV_PATHS } = require(path.join(packageRoot, 'dist/utils/constants.js'));
@@ -13,7 +14,7 @@ function prepareRuntime(projectRoot = path.resolve(__dirname, '..')) {
   }
   // constants.js does not load auth or logging. Change the log path before either
   // initializes. Leave data and keytar configuration untouched to reuse OAuth.
-  ENV_PATHS.log = path.join(projectRoot, '.runtime/lark-logs');
+  ENV_PATHS.log = path.resolve(integrationRoot, '../../.runtime/lark-logs');
   return path.join(packageRoot, 'dist/cli.js');
 }
 

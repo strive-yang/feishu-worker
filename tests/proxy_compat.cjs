@@ -6,7 +6,7 @@ const net = require('node:net');
 const { performance } = require('node:perf_hooks');
 
 // Resolve through the real MCP dependency chain, not an accidental top-level copy.
-const larkRequire = createRequire(require.resolve('@larksuiteoapi/lark-mcp/package.json'));
+const larkRequire = createRequire(require.resolve('../integrations/windows-codex/node_modules/@larksuiteoapi/lark-mcp/package.json'));
 const proxyRequire = createRequire(larkRequire.resolve('proxy-agent'));
 const pacRequire = createRequire(proxyRequire.resolve('pac-proxy-agent'));
 const uriRequire = createRequire(pacRequire.resolve('get-uri'));
@@ -199,7 +199,7 @@ async function proxyCheck() {
 async function main() {
   const scenario = process.argv[2];
   if (scenario === 'version') {
-    assert.equal(uriRequire('basic-ftp/package.json').version, '6.2.3');
+    assert.equal(uriRequire('basic-ftp/package.json').version, '6.2.6');
     assert.equal(pacRequire('get-uri/package.json').version, '6.0.5');
     assert.equal(larkRequire('proxy-agent/package.json').version, '6.5.0');
     assert.equal(larkRequire('./package.json').version, '0.5.1');

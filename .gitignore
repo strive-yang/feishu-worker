@@ -1,10 +1,18 @@
-config.conf
-article-status.json
-.codex/config.toml
-node_modules/
-.runtime/
+# 本地凭据、文章状态与客户端配置。对应的 .example 模板可提交。
+/config.conf
+/article-status.json
+/.codex/config.toml
+/.agents/skills/feishu-wechat-knowledge/
+
+# 本地项目规划。
+/TODO.md
+
+# 项目依赖、npm 缓存、运行日志与测试临时文件。
+/node_modules/
+/integrations/windows-codex/node_modules/
+/.runtime/
 *.log
+
+# Python 字节码与缓存。
 __pycache__/
 *.py[cod]
-# 个人文章整理稿保留在本机，不作为项目说明公开。
-/docs/Agent Harness到底怎么选？南洋理工大学安波团队最新研究给出答案.md

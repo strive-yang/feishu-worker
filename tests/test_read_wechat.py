@@ -11,7 +11,7 @@ import zlib
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location(
-    "read_wechat", ROOT / ".agents/skills/feishu-wechat-knowledge/scripts/read_wechat.py")
+    "read_wechat", ROOT / "skills/feishu-wechat-knowledge/scripts/read_wechat.py")
 wechat = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(wechat)
 URL = "https://mp.weixin.qq.com/s/fixture"

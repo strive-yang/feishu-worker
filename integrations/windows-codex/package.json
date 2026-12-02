@@ -8,14 +8,14 @@
     "node": ">=20"
   },
   "scripts": {
-    "test": "python -B -m unittest discover -s tests -v"
+    "test": "python -B -m unittest discover -s ../../tests -v"
   },
   "dependencies": {
     "@larksuiteoapi/lark-mcp": "0.5.1"
   },
   "overrides": {
     "get-uri@6.0.5": {
-      "basic-ftp": "6.2.3"
+      "basic-ftp": "6.2.6"
     }
   }
 }

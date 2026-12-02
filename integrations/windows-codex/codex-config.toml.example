@@ -7,7 +7,7 @@ args = [
     "-ExecutionPolicy",
     "Bypass",
     "-File",
-    "C:/path/to/feishu-worker/scripts/start-feishu-mcp.ps1"
+    "C:/path/to/feishu-worker/integrations/windows-codex/scripts/start-feishu-mcp.ps1"
 ]
 cwd = "C:/path/to/feishu-worker"
 enabled = true

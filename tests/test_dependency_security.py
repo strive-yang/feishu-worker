@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NODE = shutil.which("node")
 
 
-@unittest.skipUnless(NODE and (ROOT / "node_modules/get-uri").is_dir(), "run npm ci first")
+@unittest.skipUnless(NODE and (ROOT / "integrations/windows-codex/node_modules/get-uri").is_dir(), "run npm ci first")
 class DependencySecurityTests(unittest.TestCase):
     def run_scenario(self, scenario, timeout=20):
         env = os.environ.copy()

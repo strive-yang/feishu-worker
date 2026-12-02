@@ -11,6 +11,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
+INTEGRATION = ROOT / "integrations/windows-codex"
 POWERSHELL = shutil.which("powershell.exe")
 NODE = shutil.which("node")
 
@@ -54,12 +55,13 @@ class LauncherTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="launcher-", dir=parent)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "fixture workspace"
-        scripts = self.root / "scripts"
+        integration = self.root / "integrations/windows-codex"
+        scripts = integration / "scripts"
         scripts.mkdir(parents=True)
         self.script = scripts / "start-feishu-mcp.ps1"
-        shutil.copyfile(ROOT / "scripts" / self.script.name, self.script)
-        shutil.copyfile(ROOT / "scripts/lark-runtime.cjs", scripts / "lark-runtime.cjs")
-        self.package = self.root / "node_modules/@larksuiteoapi/lark-mcp"
+        shutil.copyfile(INTEGRATION / "scripts" / self.script.name, self.script)
+        shutil.copyfile(INTEGRATION / "scripts/lark-runtime.cjs", scripts / "lark-runtime.cjs")
+        self.package = integration / "node_modules/@larksuiteoapi/lark-mcp"
         (self.package / "dist/utils").mkdir(parents=True)
         (self.package / "dist/utils/constants.js").write_text(
             "exports.ENV_PATHS = {data: 'fixture-user-data', log: 'fixture-user-log'};", encoding="utf-8")
@@ -193,6 +195,19 @@ class LauncherTests(unittest.TestCase):
         request = '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n'
         result = self.run_launcher(
             extra_env={"FIXTURE_PROTOCOL": "1", "FIXTURE_FILE_WATCHER": "1"}, input_text=request)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(json.loads(result.stdout)["id"], 1)
+
+    def test_legacy_launcher_preserves_stdio_and_exit_code(self):
+        self.script = self.root / "scripts/start-feishu-mcp.ps1"
+        self.script.parent.mkdir()
+        shutil.copyfile(ROOT / "scripts/start-feishu-mcp.ps1", self.script)
+        self.assertEqual(self.run_launcher(extra_env={"FIXTURE_EXIT_CODE": "7"}).returncode, 7)
+        check = self.run_launcher("-Check")
+        self.assertEqual(check.returncode, 0, check.stderr)
+        self.assertIn("OAuth and API access were not checked", check.stdout)
+        request = '{"jsonrpc":"2.0","id":1,"method":"initialize"}\n'
+        result = self.run_launcher(extra_env={"FIXTURE_PROTOCOL": "1"}, input_text=request)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout)["id"], 1)
 
