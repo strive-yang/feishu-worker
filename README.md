@@ -2,7 +2,7 @@
 
 **面向已有 Codex 等 Agent 工具的用户，将微信公众号技术文章整理为易懂、可汇报、可迁移使用的知识资料卡，并通过飞书 MCP 归档到个人知识库。**
 
-核心交付是可单独安装的 [feishu-wechat-knowledge Skill](skills/feishu-wechat-knowledge/SKILL.md)。已有用户身份飞书 MCP 时，可在自己的工作区直接使用 Skill。仓库附带经验证的 Windows + Codex 接入，使用官方 `@larksuiteoapi/lark-mcp`。
+核心交付是可单独安装的 [feishu-wechat-knowledge Skill](skills/feishu-wechat-knowledge/SKILL.md)。下载完整 Skill 后，给 Agent 发公众号链接即可开始。Skill 会复用已有的飞书连接，也附带 Windows 上可直接调用的官方 MCP。
 
 ## 能做什么
 
@@ -58,102 +58,15 @@ if (-not (Test-Path -LiteralPath $installedSkill)) {
 
 重新加载 Agent 会话，使用 `$feishu-wechat-knowledge`。已有安装时，更新前请核对本地修改并更新原安装副本。使用其他 Agent 时，将同一个完整技能目录放到该客户端支持的安装位置。
 
-宿主已有用户身份飞书 MCP 时，可以直接使用 Skill。首次提供工作区和可编辑的飞书总索引 URL；之后在同一工作区复用已有的 `article-status.json`。需要新建飞书连接时，Windows + Codex 可按下面的步骤配置。
-
-## Windows + Codex 飞书接入
-
-### 1. 准备环境并安装依赖
-
-需要 Node.js **20 或更高版本**、npm、Python **3.10 或更高版本**和支持 Skill、MCP stdio 的 Agent。Python 脚本只使用标准库。
-
-下载或克隆项目后，在项目根目录的 PowerShell 中运行：
-
-```powershell
-node --version
-python --version
-Push-Location .\integrations\windows-codex
-try { npm.cmd ci } finally { Pop-Location }
-```
-
-接入目录的 `.npmrc` 使用公共 npm registry，并将 npm 缓存指向仓库根目录的 `.runtime/npm-cache`；不修改全局 npm 配置。可显式调整项目 registry 以适应网络条件，但应重新核对锁文件和审计结果。上游 `keytar` 依赖原生模块，安装可能需要下载预编译产物；不要通过管理员权限或全局安装来掩盖具体错误。
-
-### 2. 配置飞书应用
-
-在[飞书开放平台](https://open.feishu.cn/app)创建自己的应用。仅当本地文件不存在时复制模板：
-
-```powershell
-if (-not (Test-Path -LiteralPath .\config.conf)) {
-    Copy-Item .\integrations\windows-codex\config.conf.example .\config.conf
-}
-```
-
-在本机编辑 `config.conf`，将占位值替换为自己的应用凭据：
-
-```ini
-APP_ID=cli_your_app_id
-APP_SECRET=your_app_secret
-```
-
-格式为 `KEY=VALUE`，按首个 `=` 分隔；支持空行、整行 `#` 注释及成对外层引号。必填键不可重复、缺失、为空或仍为占位值。不执行文件内容，不把真实值放入命令行或客户端 JSON。
-
-检查本地配置和安装，不启动 OAuth、不调用飞书 API：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\integrations\windows-codex\scripts\start-feishu-mcp.ps1 -Check
-```
-
-### 3. 开通权限并授权
-
-按 [Windows 接入说明](docs/windows-setup.md)开通用户身份权限、配置 OAuth 回调地址，并确认自己的账号可以编辑目标知识库。
-
-需要首次授权或新增 scope 后重新授权时，关闭项目 MCP 连接，再运行：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\integrations\windows-codex\scripts\start-feishu-mcp.ps1 -Login
-```
-
-此命令启动官方浏览器授权流程。历史验收通过了交互登录及专用测试空间的 API 调用。OAuth 自动续期尚待验收。
-
-**存储边界：** 应用配置从根目录 `config.conf` 读取；官方 OAuth 机制使用用户级加密认证文件及 Windows 系统密钥存储，这是已明确允许的例外，不要求把它迁入项目。官方诊断日志通过版本限定的适配层重定向到 `.runtime/lark-logs`，不改认证位置、不复制旧令牌。详情见 [安全说明](docs/security.md)。
-
-### 4. 配置 Agent 的项目级 MCP
-
-Codex 示例在 [codex-config.toml.example](integrations/windows-codex/codex-config.toml.example)。没有现有配置时才复制：
-
-```powershell
-if (-not (Test-Path -LiteralPath .\.codex\config.toml)) {
-    New-Item -ItemType Directory -Path .\.codex -Force | Out-Null
-    Copy-Item .\integrations\windows-codex\codex-config.toml.example .\.codex\config.toml
-}
-```
-
-将其中两处 `C:/path/to/feishu-worker` 改成本项目的绝对路径；Windows 路径使用 `/`，有空格也保留在字符串内。已有配置请保留。指向旧 `scripts/start-feishu-mcp.ps1` 的连接可继续使用转发入口，安装新位置的依赖即可。
-
-在 Agent 中信任该项目并重新加载项目配置，确认发现名为 `feishu` 的连接与文档工具。工具能发现不代表已经有 API、OAuth 或目标文档权限。其他 Agent 应在其项目级配置中调用同一 PowerShell 启动器；不自动修改用户级配置。
-
-Codex CLI 的原生 MCP 读写与本地命令执行需要分别验收。本机 `0.160.0` 已在官方备用沙箱中完成自动读取 Skill、重读原文与关键图、修订原件、核对 Wiki／索引及更新本地状态；没有关闭沙箱或持久修改客户端配置。另已用新来源完成 Markdown 导入、异步迁入、最终父节点与索引回读，并在独立新会话重提同链接确认复用原件；没有再次导入或创建重复文档。备用模式的隔离差异、非交互审批与排障见 [Windows 接入说明](docs/windows-setup.md#codex-cli-验收与沙箱限制)。
-
-### 5. 指定归档入口并提交文章
-
-已有 `article-status.json` 时直接保留。首次使用可以从空状态示例初始化：
-
-```powershell
-if (-not (Test-Path -LiteralPath .\article-status.json)) {
-    Copy-Item .\skills\feishu-wechat-knowledge\assets\article-status.example.json .\article-status.json
-}
-```
-
-在 Agent 中给出你有编辑权限的飞书总索引页面地址和公众号链接，例如：
+安装后，直接发一条消息：
 
 ```text
-使用 $feishu-wechat-knowledge 整理以下公众号技术文章，生成适合技术分享的汇报式资料卡。
-工作区是：<填写保存本地处理状态的目录，使用当前项目时可省略>
-我的总索引地址是：<填写自己的飞书 Wiki 页面地址>
-文章链接是：<填写完整公众号原链接>
-请先核验总索引，归档为文章子页面，并回读正文、来源和目录关系。
+使用 $feishu-wechat-knowledge 把这个公众号链接归档到飞书：<公众号原链接>
 ```
 
-首次使用缺少入口时会先询问，不默认采用他人的知识库，也不自动创建新空间。后续复用已核验的 `index.document_url`。用户明确授权新建隔离测试入口时，按 Skill 核验并记录在同一状态文件的 `test_index` 中，不替换业务入口；只有明确的测试任务才使用它。已有文章先读再修订；删除、大量删块和覆盖仍需明确授权。
+Agent 会检查现有连接和归档入口。第一次使用时，把自己有编辑权限的飞书知识库页面链接发给 Agent。若 Windows 上还没有飞书 MCP，Agent 会准备本地连接。需要自建应用时，在本机填写 `config.conf`，再按 Agent 提示在浏览器确认授权。同一工作区后续只需发公众号链接。已有归档入口和凭据继续复用。 [首次连接与绑定说明](skills/feishu-wechat-knowledge/references/feishu-setup.md)
+
+文章按「原文发布日期｜标题」命名，同日多篇通过标题和原链接区分。
 
 ## 本地测试
 
@@ -163,7 +76,7 @@ python -B -m unittest discover -s tests -v
 
 测试使用项目内临时目录、合成配置、自编页面和仅绑定 `127.0.0.1` 的 FTP／HTTP 服务，不读取真实凭据、不请求真实公众号或飞书，不保存用户文章内容。包含经实际 MCP 依赖链解析的 FTP 安全回归与代理兼容检查。Windows 之外会跳过 PowerShell 测试。
 
-[Windows CI](.github/workflows/tests.yml)在接入目录安装并审计锁定依赖，从仓库根目录运行测试。测试环境为 Node.js 22 和 Python 3.12，无需飞书凭据。
+[Windows CI](.github/workflows/tests.yml)用 Skill 自带的准备命令安装依赖，从仓库根目录运行测试，再审计工作区运行目录里的锁文件。测试环境为 Node.js 22 和 Python 3.12，无需飞书凭据。
 
 需要检查实际官方 MCP 握手、工具发现和关闭行为时，可单独运行：
 
@@ -176,8 +89,8 @@ python -B .\integrations\windows-codex\scripts\check-mcp.py
 安全审计命令（发现告警时会非零退出）：
 
 ```powershell
-Push-Location .\integrations\windows-codex
-try { npm.cmd audit --package-lock-only --omit=dev } finally { Pop-Location }
+Push-Location .\.runtime\feishu-mcp
+try { npm.cmd audit --package-lock-only --omit=dev --cache ../npm-cache } finally { Pop-Location }
 ```
 
 ## 数据、隐私与限制
@@ -192,8 +105,8 @@ try { npm.cmd audit --package-lock-only --omit=dev } finally { Pop-Location }
 ## 项目文件
 
 ```text
-skills/feishu-wechat-knowledge/  # 可独立安装的 Skill、脚本和资源
-integrations/windows-codex/     # 官方 MCP 启动器、依赖锁文件、配置示例和协议检查
+skills/feishu-wechat-knowledge/  # 可独立安装的 Skill，含飞书接入与锁文件
+integrations/windows-codex/     # 已有项目配置的兼容入口和协议检查
 scripts/start-feishu-mcp.ps1    # 旧客户端配置使用的转发入口
 docs/                          # Windows 接入与安全说明
 tests/                         # 仓库回归测试

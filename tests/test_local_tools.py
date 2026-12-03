@@ -8,14 +8,16 @@ import subprocess
 import unittest
 
 
-INTEGRATION = Path(__file__).resolve().parents[1] / "integrations/windows-codex"
+ROOT = Path(__file__).resolve().parents[1]
+INTEGRATION = ROOT / ".runtime/feishu-mcp"
+BUNDLE = ROOT / "skills/feishu-wechat-knowledge/assets/windows-codex"
 PACKAGE = INTEGRATION / "node_modules/@larksuiteoapi/lark-mcp"
 
 
 @unittest.skipUnless(shutil.which("node") and PACKAGE.is_dir(), "run npm ci first")
 class LocalToolTests(unittest.TestCase):
     def test_whitelisted_schemas_exist_and_support_user_identity(self):
-        launcher = (INTEGRATION / "scripts/start-feishu-mcp.ps1").read_text(encoding="utf-8-sig")
+        launcher = (BUNDLE / "scripts/start-feishu-mcp.ps1").read_text(encoding="utf-8-sig")
         tool_section = launcher.split("$FeishuTools = @(", 1)[1].split(") -join", 1)[0]
         expected = re.findall(r'"([a-zA-Z0-9.]+)"', tool_section)
         self.assertEqual(len(expected), len(set(expected)))
@@ -86,7 +88,8 @@ console.log('PASS: short import name, full title preserved, no handler or auth i
 const path = require('node:path');
 const constants = require('./node_modules/@larksuiteoapi/lark-mcp/dist/utils/constants.js');
 const before = {...constants.ENV_PATHS};
-const cli = require('./scripts/lark-runtime.cjs').prepareRuntime();
+const adapter = require(process.argv[1]);
+const cli = adapter.prepareRuntime(path.resolve('../..'));
 const assert = require('node:assert/strict');
 assert.equal(cli, path.resolve('node_modules/@larksuiteoapi/lark-mcp/dist/cli.js'));
 assert.equal(constants.ENV_PATHS.log, path.resolve('../../.runtime/lark-logs'));
@@ -97,15 +100,16 @@ assert.equal(Object.keys(require.cache).filter(p =>
   /lark-mcp[\\/]dist[\\/](auth[\\/]|utils[\\/]logger\.js|cli\.js)/.test(p)).length, 0);
 console.log('PASS: log path local, OAuth paths unchanged, no auth or logger initialized');
 """
-        result = subprocess.run([shutil.which("node"), "-e", code], cwd=INTEGRATION,
+        result = subprocess.run([shutil.which("node"), "-e", code, str(BUNDLE / "scripts/lark-runtime.cjs")],
+                                cwd=INTEGRATION,
                                 capture_output=True, encoding="utf-8", timeout=20)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("PASS:", result.stdout)
         self.assertEqual(result.stderr, "")
 
     def test_dependency_is_pinned_and_locked(self):
-        package = json.loads((INTEGRATION / "package.json").read_text(encoding="utf-8"))
-        lock = json.loads((INTEGRATION / "package-lock.json").read_text(encoding="utf-8"))
+        package = json.loads((BUNDLE / "package.json").read_text(encoding="utf-8"))
+        lock = json.loads((BUNDLE / "package-lock.json").read_text(encoding="utf-8"))
         installed = json.loads((PACKAGE / "package.json").read_text(encoding="utf-8"))
         self.assertEqual(package["dependencies"]["@larksuiteoapi/lark-mcp"], "0.5.1")
         self.assertEqual(lock["packages"]["node_modules/@larksuiteoapi/lark-mcp"]["version"], "0.5.1")

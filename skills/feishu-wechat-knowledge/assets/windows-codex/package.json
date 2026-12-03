@@ -7,9 +7,6 @@
   "engines": {
     "node": ">=20"
   },
-  "scripts": {
-    "test": "python -B -m unittest discover -s ../../tests -v"
-  },
   "dependencies": {
     "@larksuiteoapi/lark-mcp": "0.5.1"
   },

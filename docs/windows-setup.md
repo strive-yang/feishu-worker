@@ -28,47 +28,27 @@ docx:document drive:drive wiki:wiki offline_access
 | 删除已明确授权的重复云文档 | `drive.v1.file.delete` | `drive:drive` |
 | 令牌续用 | OAuth 流程 | `offline_access` |
 
-工具清单和 scope 只由 [Windows 启动器](../integrations/windows-codex/scripts/start-feishu-mcp.ps1)维护。表中列出工具不代表授权 Agent 自动删除文档。所选版本的 22 个工具已离线核对 schema 与用户身份兼容性，未据此宣称全部真实 API 可用。
+工具清单和 scope 只由 [Windows 启动器](../skills/feishu-wechat-knowledge/assets/windows-codex/scripts/start-feishu-mcp.ps1)维护。表中列出工具不代表授权 Agent 自动删除文档。所选版本的 22 个工具已离线核对 schema 与用户身份兼容性，未据此宣称全部真实 API 可用。
 
-## 2. 校验与授权
+## 2. 首次连接和重新授权
 
-在项目根目录 PowerShell 中：
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\integrations\windows-codex\scripts\start-feishu-mcp.ps1 -Check
-```
-
-`-Check` 校验配置、Node 版本、已安装包版本和入口文件，不导入官方 OAuth 模块，不访问令牌库，不验证 API 权限。
-
-首次使用或 scope 变更后，关闭该项目的 MCP 连接，再运行：
+从 Agent 中使用 Skill 即可开始。Agent 按 [随包接入说明](../skills/feishu-wechat-knowledge/references/feishu-setup.md)准备依赖、校验应用配置、启动浏览器授权和核对目标入口。已有的项目级 `feishu` 配置可继续使用，原项目启动器会转发到 Skill 随包启动器。更新已有项目时，先在项目根目录运行一次：
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\integrations\windows-codex\scripts\start-feishu-mcp.ps1 -Login
+python -B .\skills\feishu-wechat-knowledge\scripts\feishu_setup.py prepare --workspace "$PWD"
 ```
 
-浏览器授权完成后重新连接 MCP。`-Login` 只执行官方交互登录，不启动 stdio 服务；正常 Agent 连接不要附加 `-Login` 或 `-Check`。
+`prepare` 使用锁文件在工作区安装依赖。可用 [随包接入说明](../skills/feishu-wechat-knowledge/references/feishu-setup.md)中的 `check` 和 `login` 检查配置及重新授权。官方 `0.5.1` 可能复用旧令牌，新增 scope 后需要完成浏览器授权。
 
-官方 `0.5.1` 可能复用旧令牌，因此仅重启不一定获得新增 scope。不要用复制令牌、另换账号、临时把令牌塞进参数或扩大权限来绕过。项目启动器会移除继承的 `USER_ACCESS_TOKEN`，只从文件读取应用配置。
+## 3. 协议验证与客户端排障
 
-## 3. 客户端接入
-
-使用 [Codex 配置示例](../integrations/windows-codex/codex-config.toml.example)创建本机配置，将两处项目绝对路径改正确。该文件没有凭据，不需要在 `env` 里再填 App Secret。
-
-- 配置属于当前项目，不自动安装到用户级 Codex 配置。
-- 部分客户端只在信任项目后加载项目配置；按客户端界面确认信任、重载和工具发现。
-- 按 [README 的安装说明](../README.md#安装-skill)安装完整 Skill。加载后用 `$feishu-wechat-knowledge` 调用。既有项目配置已使用旧的 `scripts/start-feishu-mcp.ps1` 路径时，可继续通过该入口连接。
-- 其他 Agent 的配置格式需单独适配，不直接复制 Codex TOML 当作通用 MCP JSON。
-- stdio 服务由客户端管理。不要把 `-Login` 的人类提示输出接到 MCP 协议通道。
-
-可在本机单独检查实际 MCP 协议：
+在仓库根目录可检查官方进程握手、分页工具发现和关闭 stdin 后是否退出：
 
 ```powershell
 python -B .\integrations\windows-codex\scripts\check-mcp.py
 ```
 
-它通过同一项目启动器只执行握手及分页工具发现，不执行任何飞书 API 工具，不进行浏览器登录；官方进程可能初始化已批准的认证存储。输出包含工具数量、协议错误数、stderr 字节数及关闭 stdin 后是否退出，不输出原始协议内容和诊断数据。成功不能证明 scope、目标资源权限或 OAuth 续期有效。
-
-实际检查发现并修复了 `0.5.1` 文件 watcher 阻止 stdio 退出的问题：版本限定的适配层在 EOF 时关闭已加载的官方 watcher，不强制退出正在执行的请求。如果检查报告强制清理或协议错误，不把它标为通过。
+检查使用项目启动器，只发协议请求。安装、工具发现、用户授权以及目标资源权限各自独立。运行适配层在 EOF 时关闭 `0.5.1` 已加载的文件 watcher。
 
 ### Codex CLI 验收与沙箱限制
 
@@ -113,7 +93,7 @@ codex doctor --json
 | 现象 | 检查方向 |
 | --- | --- |
 | 配置缺失、重复、为空或占位值 | 编辑根目录 `config.conf`；不要把原始配置行贴到 issue |
-| 本地依赖缺失或版本不符 | 在 `integrations/windows-codex` 执行 `npm ci`；启动器不会退回 npx 或全局安装 |
+| 本地依赖缺失或版本不符 | 使用 Skill 的 `prepare` 准备锁定依赖 |
 | `keytar` 安装失败 | 查看原生模块／预编译产物下载错误及 Node 支持情况；不为排障导出认证存储 |
 | 回调地址不匹配 | 对照实际提示核对应用安全设置、协议、主机和端口 |
 | 工具能发现但 API 拒绝 | 分别核对应用权限、用户实际 OAuth 授权、调用身份及目标资源权限 |

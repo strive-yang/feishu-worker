@@ -10,12 +10,12 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/feishu-wechat-knowledge"
-INTEGRATION = ROOT / "integrations/windows-codex"
+INTEGRATION = SKILL / "assets/windows-codex"
 STATUS_EXAMPLE = SKILL / "assets/article-status.example.json"
 PUBLIC_DOCS = [
     ROOT / "README.md", ROOT / "AGENTS.md",
     ROOT / "docs/windows-setup.md", ROOT / "docs/security.md",
-    SKILL / "SKILL.md", SKILL / "references/migration-and-cleanup.md",
+    SKILL / "SKILL.md", *sorted((SKILL / "references").glob("*.md")),
 ]
 
 
@@ -64,8 +64,7 @@ class ProjectFileTests(unittest.TestCase):
         self.assertNotIn("status", example["index"])
 
     def test_public_examples_do_not_pin_personal_resources(self):
-        examples = [INTEGRATION / "config.conf.example", INTEGRATION / "codex-config.toml.example",
-                    STATUS_EXAMPLE]
+        examples = [INTEGRATION / "config.conf.example", STATUS_EXAMPLE]
         for document in PUBLIC_DOCS + examples:
             text = document.read_text(encoding="utf-8")
             self.assertNotRegex(text, r"https://[\w.-]+\.feishu\.cn/(?:wiki|docx)/[A-Za-z0-9]{15,}")

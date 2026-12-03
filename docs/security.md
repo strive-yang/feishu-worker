@@ -10,7 +10,7 @@
 | 官方 OAuth 认证文件 | 官方用户级数据目录中的加密 `storage.json`，由官方机制管理 |
 | 加密密钥 | Windows 系统凭据存储，通过官方 `keytar` 机制管理 |
 | 官方诊断日志 | 项目 `.runtime/lark-logs`，由日志路径适配层重定向，不提交 |
-| npm 缓存、测试临时文件 | 项目 `.runtime/`，不提交；测试临时目录使用后清理 |
+| npm 缓存、测试临时文件 | 工作区 `.runtime/`，其中 `feishu-mcp/` 保存锁定依赖，`npm-cache/` 保存安装缓存；测试临时目录使用后清理 |
 | 文章状态 | 根目录 `article-status.json`，不提交，只存阶段、结果与地址 |
 | 文章正文、原图、分类与索引 | 飞书，不在项目另存镜像 |
 
@@ -22,7 +22,7 @@
 
 ### 日志路径兼容适配
 
-官方版本默认也使用用户级诊断日志目录，它不属于 OAuth 例外。为满足日志留在项目内，`integrations/windows-codex/scripts/lark-runtime.cjs` 在加载官方 CLI、日志及认证模块之前，只把导出的 `ENV_PATHS.log` 改为项目 `.runtime/lark-logs`，不改 `ENV_PATHS.data` 或 `keytar` 配置。
+官方版本默认也使用用户级诊断日志目录，它不属于 OAuth 例外。为满足日志留在项目内，`skills/feishu-wechat-knowledge/assets/windows-codex/scripts/lark-runtime.cjs` 在加载官方 CLI、日志及认证模块之前，只把导出的 `ENV_PATHS.log` 改为项目 `.runtime/lark-logs`，不改 `ENV_PATHS.data` 或 `keytar` 配置。
 
 这是针对 `0.5.1` **内部路径对象的兼容适配，不是官方稳定配置 API**。项目锁定版本，启动器和适配层均检查版本；测试验证路径重定向及认证路径不变。升级依赖时必须重新核对初始化顺序、工具 schema、日志及认证行为。没有修改 node_modules 文件或替换官方认证实现。
 
@@ -59,7 +59,7 @@ Agent 客户端的配置、会话、操作系统临时文件及 Node 原生依�
 | `basic-ftp` | `6.2.6` | MLSD 解析异常导致拒绝服务 · [GHSA-5pm8-86m8-9m6r](https://github.com/advisories/GHSA-5pm8-86m8-9m6r) |
 | `@hono/node-server`、`fast-uri`、`hono` | `2.1.11`、`3.1.9`、`4.13.23` | HTTP 路径处理、URI 解析和中间件等中危告警 |
 
-除 FTP 外，更新均在父依赖声明的版本范围内。`lark-mcp → proxy-agent → pac-proxy-agent → get-uri@6.0.5` 的上游组合要求 `basic-ftp@^5.0.2`，所以继续使用 [接入目录 package.json](../integrations/windows-codex/package.json) 中针对 `get-uri@6.0.5` 的跨主版本覆盖。`6.2.6` 同时保留先前已验证的目录列表解析修复。`basic-ftp` 6.x 默认限制 PASV 数据连接使用控制连接的主机。上游依赖变化时重新核对覆盖是否仍有必要。 [早期目录解析公告](https://github.com/advisories/GHSA-c475-qrg2-pj4r)
+除 FTP 外，更新均在父依赖声明的版本范围内。`lark-mcp → proxy-agent → pac-proxy-agent → get-uri@6.0.5` 的上游组合要求 `basic-ftp@^5.0.2`，所以继续使用 [接入目录 package.json](../skills/feishu-wechat-knowledge/assets/windows-codex/package.json) 中针对 `get-uri@6.0.5` 的跨主版本覆盖。`6.2.6` 同时保留先前已验证的目录列表解析修复。`basic-ftp` 6.x 默认限制 PASV 数据连接使用控制连接的主机。上游依赖变化时重新核对覆盖是否仍有必要。 [早期目录解析公告](https://github.com/advisories/GHSA-c475-qrg2-pj4r)
 
 验证覆盖实际依赖链版本、目录解析、有界回环 FTP、MLSD 回退、PASV 主机限制、HTTP 代理和 PAC。按新锁文件安装后，40 项本地测试通过。官方 MCP 进程通过 stdio 握手，发现 22 个工具并在关闭 stdin 后正常退出。本轮没有执行飞书 API 或对真实代理环境做兼容性验收。
 

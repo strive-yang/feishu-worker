@@ -1,5 +1,6 @@
 """Windows launcher tests with synthetic credentials and a local fake CLI only."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -11,7 +12,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-INTEGRATION = ROOT / "integrations/windows-codex"
+BUNDLE = ROOT / "skills/feishu-wechat-knowledge/assets/windows-codex"
 POWERSHELL = shutil.which("powershell.exe")
 NODE = shutil.which("node")
 
@@ -55,13 +56,14 @@ class LauncherTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="launcher-", dir=parent)
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name) / "fixture workspace"
-        integration = self.root / "integrations/windows-codex"
+        integration = self.root / "skills/feishu-wechat-knowledge/assets/windows-codex"
         scripts = integration / "scripts"
         scripts.mkdir(parents=True)
         self.script = scripts / "start-feishu-mcp.ps1"
-        shutil.copyfile(INTEGRATION / "scripts" / self.script.name, self.script)
-        shutil.copyfile(INTEGRATION / "scripts/lark-runtime.cjs", scripts / "lark-runtime.cjs")
-        self.package = integration / "node_modules/@larksuiteoapi/lark-mcp"
+        shutil.copyfile(BUNDLE / "scripts" / self.script.name, self.script)
+        shutil.copyfile(BUNDLE / "scripts/lark-runtime.cjs", scripts / "lark-runtime.cjs")
+        self.workspace_args = ["-Workspace", str(self.root)]
+        self.package = self.root / ".runtime/feishu-mcp/node_modules/@larksuiteoapi/lark-mcp"
         (self.package / "dist/utils").mkdir(parents=True)
         (self.package / "dist/utils/constants.js").write_text(
             "exports.ENV_PATHS = {data: 'fixture-user-data', log: 'fixture-user-log'};", encoding="utf-8")
@@ -89,7 +91,7 @@ class LauncherTests(unittest.TestCase):
             env.pop(key, None)
         env.update(extra_env or {})
         result = subprocess.run(
-            [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.script), *args],
+            [POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(self.script), *self.workspace_args, *args],
             cwd=self.other_cwd, env=env, input=input_text, capture_output=True,
             encoding="utf-8", errors="replace", timeout=20)
         for sensitive in ("fixture-secret=with=equals", "foreign-secret", "foreign-user-token"):
@@ -117,7 +119,32 @@ class LauncherTests(unittest.TestCase):
         result = self.run_launcher("-Check")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("OAuth and API access were not checked", result.stdout)
-        self.assertFalse((self.root / ".runtime").exists())
+        self.assertFalse((self.root / ".runtime/mcp").exists())
+        self.assertFalse((self.root / ".runtime/lark-logs").exists())
+
+    def test_prepare_creates_only_missing_config_in_standalone_workspace(self):
+        # Reuse a synthetic install so the first-run checks need no network.
+        bundle = self.script.parents[1]
+        setup = bundle.parents[1] / "scripts/feishu_setup.py"
+        setup.parent.mkdir()
+        shutil.copyfile(BUNDLE.parents[1] / "scripts/feishu_setup.py", setup)
+        shutil.copyfile(BUNDLE / "config.conf.example", bundle / "config.conf.example")
+        names = ("package.json", "package-lock.json", ".npmrc")
+        fingerprint = hashlib.sha256(b"\0".join((BUNDLE / name).read_bytes() for name in names)).hexdigest()
+        for name in names:
+            shutil.copyfile(BUNDLE / name, bundle / name)
+        (self.root / ".runtime/feishu-mcp/installed.sha256").write_text(fingerprint, encoding="ascii")
+        command = [sys.executable, "-B", str(setup), "prepare", "--workspace", str(self.root)]
+
+        original = self.config.read_bytes()
+        result = subprocess.run(command, cwd=self.other_cwd, capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(result.stdout)["status"], "prepared")
+        self.assertEqual(self.config.read_bytes(), original)
+
+        self.config.unlink()
+        result = subprocess.run(command, cwd=self.other_cwd, capture_output=True, check=True, timeout=10)
+        self.assertEqual(json.loads(result.stdout)["status"], "app_configuration_required")
+        self.assertEqual(self.config.read_bytes(), (BUNDLE / "config.conf.example").read_bytes())
 
     def test_login_uses_same_scope_and_no_credentials_in_arguments(self):
         result = self.run_launcher("-Login")
@@ -199,8 +226,12 @@ class LauncherTests(unittest.TestCase):
         self.assertEqual(json.loads(result.stdout)["id"], 1)
 
     def test_legacy_launcher_preserves_stdio_and_exit_code(self):
+        legacy = self.root / "integrations/windows-codex/scripts/start-feishu-mcp.ps1"
+        legacy.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / "integrations/windows-codex/scripts/start-feishu-mcp.ps1", legacy)
         self.script = self.root / "scripts/start-feishu-mcp.ps1"
         self.script.parent.mkdir()
+        self.workspace_args = []
         shutil.copyfile(ROOT / "scripts/start-feishu-mcp.ps1", self.script)
         self.assertEqual(self.run_launcher(extra_env={"FIXTURE_EXIT_CODE": "7"}).returncode, 7)
         check = self.run_launcher("-Check")

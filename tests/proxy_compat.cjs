@@ -6,7 +6,7 @@ const net = require('node:net');
 const { performance } = require('node:perf_hooks');
 
 // Resolve through the real MCP dependency chain, not an accidental top-level copy.
-const larkRequire = createRequire(require.resolve('../integrations/windows-codex/node_modules/@larksuiteoapi/lark-mcp/package.json'));
+const larkRequire = createRequire(require.resolve('../.runtime/feishu-mcp/node_modules/@larksuiteoapi/lark-mcp/package.json'));
 const proxyRequire = createRequire(larkRequire.resolve('proxy-agent'));
 const pacRequire = createRequire(proxyRequire.resolve('pac-proxy-agent'));
 const uriRequire = createRequire(pacRequire.resolve('get-uri'));

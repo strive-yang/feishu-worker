@@ -20,10 +20,9 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install locked dependencies
-        working-directory: integrations/windows-codex
-        run: npm ci
+        run: python -B skills/feishu-wechat-knowledge/scripts/feishu_setup.py prepare --workspace "$PWD"
       - name: Run isolated and loopback tests
         run: python -B -m unittest discover -s tests -v
       - name: Audit locked production dependencies
-        working-directory: integrations/windows-codex
-        run: npm audit --package-lock-only --omit=dev
+        working-directory: .runtime/feishu-mcp
+        run: npm audit --package-lock-only --omit=dev --cache ../npm-cache

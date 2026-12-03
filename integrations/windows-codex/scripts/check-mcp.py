@@ -26,7 +26,8 @@ def check() -> dict:
     if sys.platform != "win32" or not shutil.which("powershell.exe"):
         raise RuntimeError("Windows PowerShell is required")
     launcher = INTEGRATION / "scripts/start-feishu-mcp.ps1"
-    text = launcher.read_text(encoding="utf-8-sig")
+    bundled = INTEGRATION.parents[1] / "skills/feishu-wechat-knowledge/assets/windows-codex"
+    text = (bundled / "scripts/start-feishu-mcp.ps1").read_text(encoding="utf-8-sig")
     section = text.split("$FeishuTools = @(", 1)[1].split(") -join", 1)[0]
     expected = {name.replace(".", "_") for name in re.findall(r'"([a-zA-Z0-9.]+)"', section)}
     if not expected:
